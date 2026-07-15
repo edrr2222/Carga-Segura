@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CARGA SEGURA — Trazabilidad y pagos para transporte de carga</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1220; --panel:#121B2E; --panel-2:#0E1728; --border:#22314B;
+    --orange:#FF6B35; --orange-dim:#3A2013; --teal:#2DD4BF; --teal-dim:#0F3A35;
+    --amber:#FFB020; --amber-dim:#3A2C10; --red:#FF4757; --red-dim:#3A151B;
+    --text:#E7ECF3; --text-dim:#8092AC; --text-dimmer:#4C5A73;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'Inter',sans-serif; padding:32px 20px 80px;}
+  .wrap{max-width:1080px; margin:0 auto;}
+
+  .hero{margin-bottom:32px; border-bottom:1px solid var(--border); padding-bottom:26px;}
+  .eyebrow{font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:var(--orange); margin-bottom:12px; display:flex; align-items:center; gap:9px;}
+  .eyebrow::before{content:''; width:7px; height:7px; border-radius:50%; background:var(--orange); box-shadow:0 0 8px var(--orange);}
+  h1{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:clamp(30px,4.5vw,46px); margin-bottom:12px; color:#fff; letter-spacing:-0.01em;}
+  .hero p{max-width:640px; color:var(--text-dim); font-size:15.5px; line-height:1.6;}
+  .hero strong{color:var(--text);}
+
+  .tabs{display:flex; gap:8px; margin-bottom:22px;}
+  .tab{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:.04em;
+    background:var(--panel); color:var(--text-dim); border:1px solid var(--border);
+    padding:10px 18px; border-radius:6px; cursor:pointer;
+  }
+  .tab.active{background:var(--orange-dim); color:var(--orange); border-color:var(--orange);}
+  .view{display:none;}
+  .view.active{display:block;}
+
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:22px; margin-bottom:18px;}
+  .card h2{font-family:'Space Grotesk',sans-serif; font-size:17px; margin-bottom:14px; color:#fff;}
+  .card h3{font-family:'Space Grotesk',sans-serif; font-size:15px; margin-bottom:10px; color:#fff;}
+
+  /* --- Mapa de ruta --- */
+  .map-wrap{position:relative; background:var(--panel-2); border-radius:8px; overflow:hidden; margin-bottom:6px;}
+  svg{display:block; width:100%; height:auto;}
+  .city-label{font-family:'IBM Plex Mono',monospace; font-size:9px; fill:var(--text-dim);}
+  .city-dot{fill:var(--text-dimmer);}
+  .city-dot.active{fill:var(--teal);}
+  .route-line{stroke:var(--border); stroke-width:2; fill:none;}
+  .route-progress{stroke:var(--orange); stroke-width:2.5; fill:none; stroke-linecap:round; transition:stroke-dashoffset .6s ease;}
+  .truck{font-size:18px;}
+
+  /* --- Form --- */
+  label{display:block; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dimmer); margin-bottom:6px; margin-top:14px;}
+  label:first-child{margin-top:0;}
+  input, select{
+    width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    padding:10px 12px; border-radius:5px; font-family:'Inter',sans-serif; font-size:14px;
+  }
+  input:focus, select:focus{outline:none; border-color:var(--orange);}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  @media (max-width:560px){.grid2{grid-template-columns:1fr;}}
+
+  button.primary{
+    margin-top:20px; width:100%; background:var(--orange); color:#1a0800; border:none;
+    font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14.5px;
+    padding:13px; border-radius:6px; cursor:pointer; transition:opacity .15s ease;
+  }
+  button.primary:hover{opacity:.88;}
+  button.primary:disabled{opacity:.4; cursor:not-allowed;}
+  button.ghost{
+    background:transparent; border:1px solid var(--border); color:var(--text-dim);
+    font-family:'IBM Plex Mono',monospace; font-size:11.5px; padding:9px 14px; border-radius:5px; cursor:pointer;
+  }
+  button.ghost:hover{border-color:var(--teal); color:var(--teal);}
+
+  .track-input{display:flex; gap:10px;}
+  .track-input input{flex:1;}
+  .track-input button{
+    background:var(--teal); color:#04211d; border:none; font-family:'IBM Plex Mono',monospace;
+    font-weight:700; font-size:12px; padding:0 20px; border-radius:5px; cursor:pointer;
+  }
+
+  .msg{font-family:'IBM Plex Mono',monospace; font-size:12.5px; padding:10px 14px; border-radius:5px; margin-top:14px; line-height:1.6; display:none;}
+  .msg.show{display:block;}
+  .msg.error{background:var(--red-dim); color:#ffb3ba;}
+  .msg.ok{background:var(--teal-dim); color:#a6f3e8;}
+  .msg.info{background:var(--amber-dim); color:#ffd9a0;}
+
+  /* --- Timeline --- */
+  .timeline{list-style:none; margin-top:6px;}
+  .timeline li{
+    display:flex; gap:12px; padding:10px 0; border-bottom:1px dashed var(--border); align-items:flex-start;
+  }
+  .timeline li:last-child{border-bottom:none;}
+  .tl-dot{width:9px; height:9px; border-radius:50%; margin-top:5px; flex-shrink:0; background:var(--text-dimmer);}
+  .tl-dot.done{background:var(--teal);}
+  .tl-dot.current{background:var(--orange); box-shadow:0 0 0 4px var(--orange-dim);}
+  .tl-label{font-family:'Space Grotesk',sans-serif; font-size:13.5px; color:var(--text);}
+  .tl-time{font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-dimmer); margin-top:2px;}
+
+  .detail-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; font-family:'IBM Plex Mono',monospace; font-size:12.5px; margin-top:6px;}
+  @media (max-width:560px){.detail-grid{grid-template-columns:1fr;}}
+  .detail-grid .k{color:var(--text-dimmer); font-size:10px; letter-spacing:.06em; text-transform:uppercase;}
+  .detail-grid .v{color:var(--text); margin-bottom:8px;}
+
+  .tracking-code-display{
+    font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:700; color:var(--orange);
+    letter-spacing:.04em; margin:10px 0;
+  }
+
+  /* --- Payment method tabs --- */
+  .method-tabs{display:flex; gap:8px; margin-bottom:16px;}
+  .method-tab{flex:1; text-align:center; padding:10px; border:1px solid var(--border); border-radius:6px; cursor:pointer; font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--text-dim); background:var(--panel-2);}
+  .method-tab.active{border-color:var(--teal); color:var(--teal); background:var(--teal-dim);}
+  .pay-panel{display:none;}
+  .pay-panel.active{display:block;}
+
+  .qr-box{
+    width:160px; height:160px; margin:16px auto; background:#fff; border-radius:8px;
+    display:flex; align-items:center; justify-content:center; padding:10px;
+  }
+
+  .pricing-row{display:flex; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:13px; padding:6px 0; color:var(--text-dim);}
+  .pricing-row.total{border-top:1px solid var(--border); margin-top:6px; padding-top:10px; color:var(--text); font-weight:700; font-size:15px;}
+
+  footer{margin-top:40px; padding-top:20px; border-top:1px solid var(--border); display:flex; flex-wrap:wrap; gap:8px;}
+  .chip{font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--text-dim); border:1px solid var(--border); padding:4px 10px; border-radius:20px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="eyebrow">Full stack · Logística y pagos</div>
+    <h1>CARGA SEGURA</h1>
+    <p>Trazabilidad de envíos y pasarela de pago para transporte de carga sobre el corredor <strong>Bogotá–Cartagena</strong>. Backend en Node.js con checkout simulado (tarjeta, QR y billetera digital) y estados de envío en tiempo real.</p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-view="track">Rastrear envío</div>
+    <div class="tab" data-view="new">Nuevo envío</div>
+  </div>
+
+  <!-- ============ VISTA: RASTREAR ============ -->
+  <div class="view active" id="view-track">
+    <div class="card">
+      <h2>Rastrear envío</h2>
+      <div class="track-input">
+        <input id="trackInput" placeholder="Código de rastreo, ej: CS-AB12CD" style="font-family:'IBM Plex Mono',monospace; text-transform:uppercase;">
+        <button onclick="doTrack()">Rastrear</button>
+      </div>
+      <div class="msg" id="trackMsg"></div>
+    </div>
+
+    <div class="card" id="trackResult" style="display:none;">
+      <h2>Ruta del envío</h2>
+      <div class="map-wrap"><svg id="routeSvg" viewBox="0 0 100 90"></svg></div>
+
+      <h3 style="margin-top:20px;">Detalles</h3>
+      <div class="detail-grid" id="trackDetails"></div>
+
+      <h3 style="margin-top:20px;">Línea de tiempo</h3>
+      <ul class="timeline" id="trackTimeline"></ul>
+
+      <button class="ghost" style="margin-top:14px;" id="advanceBtn" onclick="advanceShipment()">Simular avance de estado →</button>
+      <div class="msg" id="advanceMsg"></div>
+    </div>
+  </div>
+
+  <!-- ============ VISTA: NUEVO ENVÍO ============ -->
+  <div class="view" id="view-new">
+    <div class="card" id="newShipmentCard">
+      <h2>Crear envío</h2>
+      <div class="grid2">
+        <div>
+          <label>Origen</label>
+          <select id="newOrigin"></select>
+        </div>
+        <div>
+          <label>Destino</label>
+          <select id="newDestination"></select>
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Peso (kg)</label>
+          <input id="newWeight" type="number" min="1" placeholder="850">
+        </div>
+        <div>
+          <label>Valor declarado (COP)</label>
+          <input id="newValue" type="number" min="0" placeholder="12000000">
+        </div>
+      </div>
+      <div class="grid2">
+        <div>
+          <label>Remitente</label>
+          <input id="newSender" placeholder="Textiles del Centro SAS">
+        </div>
+        <div>
+          <label>Destinatario</label>
+          <input id="newReceiver" placeholder="Comercializadora Caribe Ltda">
+        </div>
+      </div>
+      <button class="primary" onclick="createShipment()">Calcular tarifa y continuar</button>
+      <div class="msg" id="newMsg"></div>
+    </div>
+
+    <!-- Paso de pago -->
+    <div class="card" id="paymentCard" style="display:none;">
+      <h2>Pago del flete</h2>
+      <div class="tracking-code-display" id="payTrackingCode"></div>
+
+      <div class="pricing-row"><span>Flete</span><span id="priceFlete"></span></div>
+      <div class="pricing-row"><span>Seguro de carga</span><span id="priceSeguro"></span></div>
+      <div class="pricing-row total"><span>Total a pagar</span><span id="priceTotal"></span></div>
+
+      <div class="method-tabs" style="margin-top:20px;">
+        <div class="method-tab active" data-method="card">Tarjeta</div>
+        <div class="method-tab" data-method="qr">QR</div>
+        <div class="method-tab" data-method="wallet">Billetera digital</div>
+      </div>
+
+      <div class="pay-panel active" id="panel-card">
+        <label>Número de tarjeta</label>
+        <input id="cardNumber" placeholder="4111 1111 1111 1111">
+        <div class="grid2">
+          <div><label>Vencimiento</label><input id="cardExp" placeholder="MM/AA"></div>
+          <div><label>CVV</label><input id="cardCvv" placeholder="123"></div>
+        </div>
+      </div>
+      <div class="pay-panel" id="panel-qr">
+        <p style="color:var(--text-dim); font-size:13px; margin-top:10px;">Escanea el código con tu app de billetera para pagar.</p>
+        <div class="qr-box" id="qrBox"></div>
+        <button class="ghost" style="width:100%;" onclick="confirmQr()">Ya escaneé y pagué</button>
+      </div>
+      <div class="pay-panel" id="panel-wallet">
+        <label>Número de celular asociado</label>
+        <input id="walletPhone" placeholder="300 123 4567">
+      </div>
+
+      <button class="primary" onclick="doCheckout()">Pagar ahora</button>
+      <div class="msg" id="payMsg"></div>
+
+      <div id="otpBlock" style="display:none; margin-top:16px;">
+        <label>Código de verificación (OTP)</label>
+        <input id="otpCode" placeholder="000000" style="font-family:'IBM Plex Mono',monospace;">
+        <button class="primary" onclick="confirmOtp()">Confirmar código</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <span class="chip">Node.js + Express</span>
+    <span class="chip">Pasarela de pago simulada</span>
+    <span class="chip">QR · Tarjeta · Billetera digital</span>
+    <span class="chip">OTP</span>
+    <span class="chip">Trazabilidad en tiempo real</span>
+  </footer>
+</div>
+
+<script>
+const BACKEND_URL = 'http://localhost:3002'; // cambia esto si despliegas el backend en otro lugar
+
+let ROUTE = { cities: {}, stages: [] };
+let currentPayment = null;
+let currentShipmentCode = null;
+
+// ---------------- Utilidades ----------------
+function money(n){ return 'COP ' + Number(n||0).toLocaleString('es-CO'); }
+function showMsg(id, text, cls){
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'msg show ' + cls;
+}
+function hideMsg(id){ document.getElementById(id).className = 'msg'; }
+
+// ---------------- Tabs ----------------
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById('view-' + t.dataset.view).classList.add('active');
+}));
+
+document.querySelectorAll('.method-tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.method-tab').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.pay-panel').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById('panel-' + t.dataset.method).classList.add('active');
+}));
+
+// ---------------- Carga inicial: mapa de ruta ----------------
+async function loadRouteMap(){
+  const res = await fetch(BACKEND_URL + '/api/route-map');
+  ROUTE = await res.json();
+
+  const originSel = document.getElementById('newOrigin');
+  const destSel = document.getElementById('newDestination');
+  Object.entries(ROUTE.cities).forEach(([key, c]) => {
+    originSel.innerHTML += `<option value="${key}">${c.name}</option>`;
+    destSel.innerHTML += `<option value="${key}">${c.name}</option>`;
+  });
+  originSel.value = 'bogota';
+  destSel.value = 'cartagena';
+}
+
+function drawRoute(originKey, destKey, percent){
+  const svg = document.getElementById('routeSvg');
+  const order = ['bogota','tunja','bucaramanga','barranquilla','cartagena'];
+  const pts = order.map(k => ROUTE.cities[k]);
+  const path = pts.map(p => `${p.x},${p.y}`).join(' ');
+
+  const oi = order.indexOf(originKey), di = order.indexOf(destKey);
+  const lo = Math.min(oi, di), hi = Math.max(oi, di);
+
+  let svgContent = `<polyline class="route-line" points="${path}" />`;
+
+  // segmento activo con progreso
+  const segPts = order.slice(lo, hi+1).map(k => ROUTE.cities[k]);
+  const segPath = segPts.map(p => `${p.x},${p.y}`).join(' ');
+  svgContent += `<polyline id="progressLine" class="route-progress" points="${segPath}" />`;
+
+  pts.forEach((p, i) => {
+    const active = i >= lo && i <= hi;
+    svgContent += `<circle class="city-dot ${active?'active':''}" cx="${p.x}" cy="${p.y}" r="1.8" />`;
+    svgContent += `<text class="city-label" x="${p.x}" y="${p.y - 4}" text-anchor="middle">${order[i]===originKey?'▶ ':''}${ROUTE.cities[order[i]].name}${order[i]===destKey?' ◀':''}</text>`;
+  });
+
+  svg.innerHTML = svgContent;
+
+  // Configurar dasharray/offset para mostrar el % de avance
+  requestAnimationFrame(() => {
+    const line = document.getElementById('progressLine');
+    const len = line.getTotalLength ? line.getTotalLength() : 100;
+    line.style.strokeDasharray = len;
+    line.style.strokeDashoffset = len * (1 - percent/100);
+  });
+}
+
+// ---------------- Rastreo ----------------
+async function doTrack(){
+  const code = document.getElementById('trackInput').value.trim().toUpperCase();
+  if(!code){ showMsg('trackMsg', 'Escribe un código de rastreo.', 'error'); return; }
+  hideMsg('trackMsg');
+
+  try{
+    const res = await fetch(BACKEND_URL + '/api/shipments/' + encodeURIComponent(code));
+    const data = await res.json();
+    if(!res.ok){ showMsg('trackMsg', data.error || 'Error al consultar el envío.', 'error'); document.getElementById('trackResult').style.display='none'; return; }
+    renderTracking(data.shipment);
+  }catch(err){
+    showMsg('trackMsg', 'No se pudo conectar con el backend (' + BACKEND_URL + '). ¿Está corriendo "npm start" en backend/?', 'error');
+  }
+}
+
+function renderTracking(s){
+  currentShipmentCode = s.trackingCode;
+  document.getElementById('trackResult').style.display = 'block';
+  drawRoute(s.origin, s.destination, s.stage.percent);
+
+  document.getElementById('trackDetails').innerHTML = `
+    <div class="k">Código</div><div class="v">${s.trackingCode}</div>
+    <div class="k">Estado</div><div class="v">${s.stage.label}</div>
+    <div class="k">Origen</div><div class="v">${s.originName}</div>
+    <div class="k">Destino</div><div class="v">${s.destinationName}</div>
+    <div class="k">Peso</div><div class="v">${s.weightKg} kg</div>
+    <div class="k">Valor declarado</div><div class="v">${money(s.declaredValue)}</div>
+    <div class="k">Remitente</div><div class="v">${s.sender}</div>
+    <div class="k">Destinatario</div><div class="v">${s.receiver}</div>
+    <div class="k">Pago</div><div class="v">${s.paid ? 'Confirmado' : 'Pendiente'}</div>
+  `;
+
+  const stages = ROUTE.stages;
+  document.getElementById('trackTimeline').innerHTML = stages.map(st => {
+    const entry = s.history.find(h => h.stage === st.key);
+    const isCurrent = st.key === s.stage.key;
+    const done = entry && !isCurrent;
+    const cls = isCurrent ? 'current' : (done ? 'done' : '');
+    return `<li>
+      <div class="tl-dot ${cls}"></div>
+      <div>
+        <div class="tl-label">${st.label}</div>
+        <div class="tl-time">${entry ? new Date(entry.at).toLocaleString('es-CO') : 'Pendiente'}</div>
+      </div>
+    </li>`;
+  }).join('');
+
+  const advanceBtn = document.getElementById('advanceBtn');
+  if(s.stage.key === 'entregado'){ advanceBtn.disabled = true; advanceBtn.textContent = 'Envío entregado'; }
+  else { advanceBtn.disabled = false; advanceBtn.textContent = 'Simular avance de estado →'; }
+  hideMsg('advanceMsg');
+}
+
+async function advanceShipment(){
+  if(!currentShipmentCode) return;
+  try{
+    const res = await fetch(`${BACKEND_URL}/api/shipments/${currentShipmentCode}/advance`, { method: 'POST' });
+    const data = await res.json();
+    if(!res.ok){ showMsg('advanceMsg', data.error, 'error'); return; }
+    renderTracking(data.shipment);
+    showMsg('advanceMsg', 'Estado actualizado.', 'ok');
+  }catch(err){
+    showMsg('advanceMsg', 'No se pudo conectar con el backend.', 'error');
+  }
+}
+
+// ---------------- Crear envío ----------------
+let pendingShipment = null;
+
+async function createShipment(){
+  const body = {
+    origin: document.getElementById('newOrigin').value,
+    destination: document.getElementById('newDestination').value,
+    weightKg: document.getElementById('newWeight').value,
+    declaredValue: document.getElementById('newValue').value,
+    sender: document.getElementById('newSender').value,
+    receiver: document.getElementById('newReceiver').value
+  };
+  hideMsg('newMsg');
+
+  try{
+    const res = await fetch(BACKEND_URL + '/api/shipments', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if(!res.ok){ showMsg('newMsg', data.error, 'error'); return; }
+
+    pendingShipment = data.shipment;
+    document.getElementById('payTrackingCode').textContent = data.shipment.trackingCode;
+    document.getElementById('priceFlete').textContent = money(data.pricing.flete);
+    document.getElementById('priceSeguro').textContent = money(data.pricing.seguro);
+    document.getElementById('priceTotal').textContent = money(data.pricing.total);
+    document.getElementById('paymentCard').style.display = 'block';
+    document.getElementById('paymentCard').scrollIntoView({ behavior: 'smooth' });
+
+    // QR simulado (patrón visual, no es un QR real escaneable)
+    document.getElementById('qrBox').innerHTML = generateFakeQr(data.shipment.trackingCode);
+  }catch(err){
+    showMsg('newMsg', 'No se pudo conectar con el backend (' + BACKEND_URL + '). ¿Está corriendo "npm start" en backend/?', 'error');
+  }
+}
+
+function generateFakeQr(seed){
+  // Patrón pseudoaleatorio determinístico basado en el código de rastreo — solo visual
+  let hash = 0;
+  for(const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  let cells = '';
+  const size = 10;
+  for(let y=0; y<size; y++){
+    for(let x=0; x<size; x++){
+      hash = (hash * 1103515245 + 12345) >>> 0;
+      if((hash >> 16) % 3 === 0){
+        cells += `<rect x="${x*10}" y="${y*10}" width="9" height="9" fill="#0B1220"/>`;
+      }
+    }
+  }
+  return `<svg viewBox="0 0 ${size*10} ${size*10}" width="100%" height="100%">${cells}</svg>`;
+}
+
+// ---------------- Checkout ----------------
+async function doCheckout(){
+  if(!pendingShipment) return;
+  const method = document.querySelector('.method-tab.active').dataset.method;
+  hideMsg('payMsg');
+  document.getElementById('otpBlock').style.display = 'none';
+
+  const totalText = document.getElementById('priceTotal').textContent.replace(/[^\d]/g,'');
+
+  try{
+    const res = await fetch(BACKEND_URL + '/api/payments/checkout', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ trackingCode: pendingShipment.trackingCode, method, amount: Number(totalText) })
+    });
+    const data = await res.json();
+    if(!res.ok){ showMsg('payMsg', data.error, 'error'); return; }
+
+    currentPayment = data.payment;
+    handlePaymentStatus(data.payment);
+  }catch(err){
+    showMsg('payMsg', 'No se pudo conectar con el backend (' + BACKEND_URL + ').', 'error');
+  }
+}
+
+function handlePaymentStatus(p){
+  if(p.status === 'aprobado'){
+    showMsg('payMsg', `Pago aprobado ✓ — tu envío ${p.trackingCode} ya puede iniciar su recorrido. Ve a "Rastrear envío" y busca ese código.`, 'ok');
+  } else if(p.status === 'pendiente'){
+    showMsg('payMsg', 'Pago QR pendiente de confirmación. Escanea el código y presiona "Ya escaneé y pagué".', 'info');
+  } else if(p.status === 'rechazado'){
+    showMsg('payMsg', `Pago rechazado: ${p.reason}. Intenta con otro método.`, 'error');
+  } else if(p.status === 'requiere_otp'){
+    showMsg('payMsg', 'Se requiere verificación adicional para continuar.', 'info');
+    document.getElementById('otpBlock').style.display = 'block';
+  }
+}
+
+async function confirmOtp(){
+  if(!currentPayment) return;
+  const code = document.getElementById('otpCode').value.trim();
+  try{
+    const res = await fetch(`${BACKEND_URL}/api/payments/${currentPayment.paymentId}/confirm-otp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code })
+    });
+    const data = await res.json();
+    if(!res.ok){ showMsg('payMsg', data.error, 'error'); return; }
+    document.getElementById('otpBlock').style.display = 'none';
+    handlePaymentStatus(data.payment);
+  }catch(err){
+    showMsg('payMsg', 'No se pudo conectar con el backend.', 'error');
+  }
+}
+
+async function confirmQr(){
+  if(!currentPayment){ showMsg('payMsg', 'Primero presiona "Pagar ahora" con el método QR seleccionado.', 'error'); return; }
+  try{
+    const res = await fetch(`${BACKEND_URL}/api/payments/${currentPayment.paymentId}/confirm-qr`, { method: 'POST' });
+    const data = await res.json();
+    if(!res.ok){ showMsg('payMsg', data.error, 'error'); return; }
+    handlePaymentStatus(data.payment);
+  }catch(err){
+    showMsg('payMsg', 'No se pudo conectar con el backend.', 'error');
+  }
+}
+
+loadRouteMap();
+</script>
+</body>
+</html>
